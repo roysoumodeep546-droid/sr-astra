@@ -2,14 +2,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
-import google.generativeai as genai
+from google import genai
 import os
 
 load_dotenv()
 
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+# Load API Key
+api_key = os.getenv("GEMINI_API_KEY")
+print("API KEY:", api_key)
 
-model = genai.GenerativeModel("gemini-2.5-flash")
+# Gemini Client
+client = genai.Client(api_key=api_key)
 
 app = FastAPI()
 
@@ -21,27 +24,56 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# SR ASTRA Memory
+memory = []
+
+
 class ChatRequest(BaseModel):
     message: str
+
 
 @app.get("/")
 def home():
     return {
-        "message": "AI Executive Assistant Backend Running"
+        "message": "SR ASTRA Backend Running"
     }
+
 
 @app.post("/chat")
 def chat(data: ChatRequest):
 
-    prompt = f"""
-    You are Soumodeep's personal AI Executive Assistant.
+    try:
+        memory.append(f"User: {data.message}")
 
-    User Message:
-    {data.message}
-    """
+        conversation_history = "\n".join(memory[-10:])
 
-    response = model.generate_content(prompt)
+        prompt = f"""
+You are SR ASTRA,
+Soumodeep Roy's Personal Executive Intelligence.
 
-    return {
-        "response": response.text
-    }
+Previous Conversation:
+{conversation_history}
+
+Current User Message:
+{data.message}
+
+Reply naturally and remember previous messages.
+"""
+
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt
+        )
+
+        answer = response.text
+
+        memory.append(f"Assistant: {answer}")
+
+        return {
+            "response": answer
+        }
+
+    except Exception as e:
+        return {
+            "error": str(e)
+        }
