@@ -4,18 +4,79 @@ import "./App.css";
 function App() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState([]);
+  const [chatHistory, setChatHistory] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const chatEndRef = useRef(null);
 
   useEffect(() => {
+    const savedMessages = localStorage.getItem("astra_messages");
+    const savedHistory = localStorage.getItem("astra_history");
+
+    if (savedMessages) {
+      setMessages(JSON.parse(savedMessages));
+    }
+
+    if (savedHistory) {
+      setChatHistory(JSON.parse(savedHistory));
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(
+      "astra_messages",
+      JSON.stringify(messages)
+    );
+
     chatEndRef.current?.scrollIntoView({
       behavior: "smooth",
     });
   }, [messages, loading]);
 
   const newChat = () => {
+    if (messages.length > 0) {
+      const title =
+        messages.find(
+          (msg) => msg.role === "user"
+        )?.text?.slice(0, 30) || "New Chat";
+
+      const updatedHistory = [
+        {
+          id: Date.now(),
+          title,
+          messages,
+        },
+        ...chatHistory,
+      ];
+
+      setChatHistory(updatedHistory);
+
+      localStorage.setItem(
+        "astra_history",
+        JSON.stringify(updatedHistory)
+      );
+    }
+
     setMessages([]);
+    localStorage.removeItem("astra_messages");
+  };
+
+  const deleteChat = (id) => {
+    const updatedHistory = chatHistory.filter(
+      (chat) => chat.id !== id
+    );
+
+    setChatHistory(updatedHistory);
+
+    localStorage.setItem(
+      "astra_history",
+      JSON.stringify(updatedHistory)
+    );
+  };
+
+  const clearHistory = () => {
+    setChatHistory([]);
+    localStorage.removeItem("astra_history");
   };
 
   const sendMessage = async () => {
@@ -40,7 +101,8 @@ function App() {
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
+            "Content-Type":
+              "application/json",
           },
           body: JSON.stringify({
             message: currentMessage,
@@ -81,8 +143,6 @@ function App() {
 
   return (
     <div className="app">
-      {/* Sidebar */}
-
       <div className="sidebar">
         <h2>SR ASTRA</h2>
 
@@ -92,33 +152,81 @@ function App() {
         >
           + New Chat
         </button>
-      </div>
 
-      {/* Main Content */}
+        <div className="chat-history">
+          <div className="chat-history-title">
+            RECENT CHATS
+          </div>
+
+          {chatHistory.length === 0 ? (
+            <div className="chat-item">
+              No Chats Yet
+            </div>
+          ) : (
+            chatHistory.map((chat) => (
+              <div
+                key={chat.id}
+                className="chat-row"
+              >
+                <div
+                  className="chat-item"
+                  onClick={() =>
+                    setMessages(chat.messages)
+                  }
+                >
+                  {chat.title}
+                </div>
+
+                <button
+                  className="delete-chat-btn"
+                  onClick={() =>
+                    deleteChat(chat.id)
+                  }
+                >
+                  ✕
+                </button>
+              </div>
+            ))
+          )}
+
+          {chatHistory.length > 0 && (
+            <button
+              className="clear-history-btn"
+              onClick={clearHistory}
+            >
+              🗑 Clear History
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="main-content">
         <div className="header">
           <div className="status"></div>
 
-          <h1>SR ASTRA</h1>
+          <div className="brand-top">
+            SOUMODEEP ROY'S
+          </div>
 
-          <p>
-            Soumodeep Roy's Executive
-            Intelligence
-          </p>
+          <div className="brand-sub">
+            EXECUTIVE INTELLIGENCE
+          </div>
+
+          <h1 className="astra-title">
+            SR ASTRA
+          </h1>
         </div>
 
         <div className="chat-container">
           {messages.length === 0 && (
             <div className="welcome">
               <h2>
-                Welcome Back,
-                Soumodeep 👋
+                How can I help you today?
               </h2>
 
               <p>
                 Your Personal Executive
-                Intelligence is Online.
+                Intelligence
               </p>
             </div>
           )}
@@ -132,12 +240,6 @@ function App() {
                   : "ai-message"
               }`}
             >
-              <div className="avatar">
-                {msg.role === "user"
-                  ? "🧑"
-                  : "🤖"}
-              </div>
-
               <div className="message-text">
                 {msg.text}
               </div>
@@ -146,10 +248,6 @@ function App() {
 
           {loading && (
             <div className="message ai-message">
-              <div className="avatar">
-                🤖
-              </div>
-
               <div className="message-text thinking">
                 SR ASTRA is thinking...
               </div>

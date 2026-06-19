@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.env
+memory.json
+profile.json
+__pycache__/
+*.pyc
+node_modules/
+dist/
